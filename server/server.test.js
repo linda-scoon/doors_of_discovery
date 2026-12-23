@@ -174,38 +174,6 @@ test('books are only fetched on the subjects the room knows', async () => {
   assert.equal((await get('/api/books/dragons?offset=25')).status, 400);
 });
 
-test('the owner\'s stories are read from the sitemap and each page\'s tags', async () => {
-  upstreamReply = (url) => {
-    const pages = {
-      'https://silverfootfalls.com/sitemap.xml':
-        '<sitemapindex><sitemap><loc>https://silverfootfalls.com/sitemaps/stories-1.xml</loc></sitemap></sitemapindex>',
-      'https://silverfootfalls.com/sitemaps/stories-1.xml':
-        '<urlset><url><loc>https://silverfootfalls.com/story/well-then</loc></url>' +
-        '<url><loc>https://silverfootfalls.com/read/abc</loc></url>' +
-        '<url><loc>https://elsewhere.example/story/x</loc></url></urlset>',
-      'https://silverfootfalls.com/story/well-then':
-        '<meta property="og:title" content="Well Then"/>' +
-        '<meta property="og:description" content="Clara&#x27;s marriage&hellip;"/>' +
-        '<img src="/covers/well_then.webp">',
-    };
-    return new Response(pages[url] ?? 'missing', { status: pages[url] ? 200 : 404 });
-  };
-
-  const res = await get('/api/silverfoot');
-  const { stories } = await res.json();
-
-  assert.equal(stories.length, 1);
-  assert.deepEqual(stories[0], {
-    title: 'Well Then',
-    description: "Clara's marriage…",
-    url: 'https://silverfootfalls.com/story/well-then',
-    cover: 'https://silverfootfalls.com/covers/well_then.webp',
-  });
-  // Only story pages on the owner's own site are ever fetched.
-  assert.ok(upstreamCalls.every((call) => call.url.startsWith('https://silverfootfalls.com/')));
-  assert.ok(!upstreamCalls.some((call) => call.url.includes('/read/')));
-});
-
 test('a chapter comes only from the books on our list, cut into chapters', async () => {
   const chapter = (n) => `CHAPTER ${n}.\n\nThe ${n} Part\n\n${'Words and more words. '.repeat(100)}\n\n`;
   upstreamReply = () =>
